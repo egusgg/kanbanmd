@@ -1,0 +1,18 @@
+# Built binary
+kanbanmd
+
+# local test board data
+.kanbanmd/
+
+# Go test binary
+*.test
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

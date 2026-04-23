@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>kanbanmd</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand-mark">K/M</span>
+      <h1 class="board-title" id="boardTitle">Board</h1>
+      <span class="board-sub mono dim" id="boardSub">markdown · kanban</span>
+    </div>
+    <div class="topbar-right">
+      <span class="sync-indicator" id="syncIndicator" data-state="idle">
+        <span class="dot"></span>
+        <span class="label">connecting</span>
+      </span>
+      <button class="btn-ghost" id="addColumnBtn" title="Add column">＋ column</button>
+    </div>
+  </header>
+
+  <main class="board" id="board"></main>
+
+  <aside class="panel" id="panel" aria-hidden="true">
+    <div class="panel-inner">
+      <div class="panel-header">
+        <div class="panel-meta">
+          <span class="mono" id="panelId"></span>
+          <span class="mono dim" id="panelUpdated"></span>
+        </div>
+        <button class="btn-icon" id="panelClose" title="Close (Esc)">✕</button>
+      </div>
+      <input class="panel-title" id="panelTitle" placeholder="Card title" spellcheck="false">
+      <div class="panel-row">
+        <span class="mono dim">Priority</span>
+        <div class="priority-picker" id="priorityPicker">
+          <button data-value="">—</button>
+          <button data-value="low">Low</button>
+          <button data-value="medium">Medium</button>
+          <button data-value="high">High</button>
+        </div>
+      </div>
+      <div class="panel-editor">
+        <div class="editor-pane">
+          <div class="mono dim editor-label">Markdown</div>
+          <textarea id="panelBody" spellcheck="false" placeholder="Write in markdown. Use - [ ] for checklist items."></textarea>
+        </div>
+        <div class="preview-pane">
+          <div class="mono dim editor-label">Preview</div>
+          <div class="preview" id="panelPreview"></div>
+        </div>
+      </div>
+      <div class="panel-footer">
+        <button class="btn-danger" id="panelDelete">Delete card</button>
+        <span class="panel-save-state mono" id="panelSaveState">saved</span>
+      </div>
+    </div>
+  </aside>
+  <div class="panel-backdrop" id="panelBackdrop"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
