@@ -358,91 +358,16 @@
       await api.updateCard(id, patch);
       panelSaveState.textContent = 'saved';
       setSync('synced', 'saved');
+      await loadBoard();
     } catch {
       panelSaveState.textContent = 'error';
       setSync('idle', 'error');
     }
   }
 
-  // ---- markdown renderer (tiny, hand-rolled, enough for card bodies) ----
-  function escapeHTML(s) {
-    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-  function renderInline(s) {
-    s = escapeHTML(s);
-    s = s.replace(/`([^`]+)`/g, (_, x) => `<code>${x}</code>`);
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
-    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
-    return s;
-  }
-  function renderMarkdown(md) {
-    const out = [];
-    const lines = md.split('\n');
-    let i = 0;
-    const flushPara = (buf) => { if (buf.length) out.push(`<p>${renderInline(buf.join(' '))}</p>`); };
-    while (i < lines.length) {
-      const l = lines[i];
-      if (/^\s*$/.test(l)) { i++; continue; }
-      // heading
-      const h = l.match(/^(#{1,6})\s+(.*)$/);
-      if (h) { out.push(`<h${h[1].length}>${renderInline(h[2])}</h${h[1].length}>`); i++; continue; }
-      // hr
-      if (/^---+$/.test(l.trim())) { out.push('<hr>'); i++; continue; }
-      // fenced code
-      if (/^```/.test(l.trim())) {
-        const code = [];
-        i++;
-        while (i < lines.length && !/^```/.test(lines[i].trim())) { code.push(lines[i]); i++; }
-        i++;
-        out.push(`<pre><code>${escapeHTML(code.join('\n'))}</code></pre>`);
-        continue;
-      }
-      // blockquote
-      if (/^\s*>\s?/.test(l)) {
-        const bq = [];
-        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
-          bq.push(lines[i].replace(/^\s*>\s?/, ''));
-          i++;
-        }
-        out.push(`<blockquote>${renderInline(bq.join(' '))}</blockquote>`);
-        continue;
-      }
-      // list
-      if (/^\s*[-*]\s+/.test(l)) {
-        const items = [];
-        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-          const m = lines[i].match(/^(\s*)[-*]\s+(.*)$/);
-          const content = m[2];
-          const task = content.match(/^\[( |x|X)\]\s*(.*)$/);
-          if (task) {
-            const done = task[1].toLowerCase() === 'x';
-            items.push(
-              `<li class="task ${done ? 'done' : ''}">` +
-                `<input type="checkbox" ${done ? 'checked' : ''} data-line="${i}">` +
-                `<span>${renderInline(task[2])}</span>` +
-              `</li>`
-            );
-          } else {
-            items.push(`<li>${renderInline(content)}</li>`);
-          }
-          i++;
-        }
-        out.push(`<ul>${items.join('')}</ul>`);
-        continue;
-      }
-      // paragraph
-      const buf = [];
-      while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^#{1,6}\s+/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i]) && !/^```/.test(lines[i].trim()) && !/^\s*>\s?/.test(lines[i])) {
-        buf.push(lines[i]); i++;
-      }
-      flushPara(buf);
-    }
-    return out.join('\n');
-  }
-
+  // ---- markdown preview (renderer lives in markdown.js) ----
   function updatePreview() {
-    panelPreview.innerHTML = renderMarkdown(panelBody.value || '');
+    panelPreview.innerHTML = Markdown.renderMarkdown(panelBody.value || '');
     // Wire up checkbox toggles to rewrite the body in place.
     panelPreview.querySelectorAll('input[type=checkbox][data-line]').forEach((cb) => {
       cb.addEventListener('change', () => {
