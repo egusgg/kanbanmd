@@ -60,6 +60,7 @@ type columnView struct {
 
 type boardView struct {
 	Title   string       `json:"title"`
+	Dir     string       `json:"dir"`
 	Columns []columnView `json:"columns"`
 }
 
@@ -71,7 +72,7 @@ func (s *Server) boardHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, cards := s.store.Snapshot()
-	bv := boardView{Title: b.Title, Columns: []columnView{}}
+	bv := boardView{Title: b.Title, Dir: s.store.Dir(), Columns: []columnView{}}
 	for _, col := range b.Columns {
 		cv := columnView{Name: col.Name, Cards: []cardSummary{}}
 		for _, id := range col.CardIDs {

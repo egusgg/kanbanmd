@@ -77,6 +77,8 @@
     const b = await api.board();
     state.board = b;
     $('#boardTitle').textContent = b.title || 'Board';
+    const dir = b.dir.replace(/\/\.kanbanmd$/, '');
+    $('#boardDir').textContent = dir;
     renderBoard(b);
   }
 

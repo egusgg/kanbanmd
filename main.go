@@ -22,11 +22,24 @@ import (
 
 func main() {
 	port := flag.Int("port", 7777, "starting port (falls back to next free if taken)")
-	dir := flag.String("dir", ".kanbanmd", "path to board directory")
+	dir := flag.String("dir", "", "explicit board directory (overrides positional arg)")
 	noOpen := flag.Bool("no-open", false, "don't auto-open the browser")
 	flag.Parse()
 
-	absDir, err := filepath.Abs(*dir)
+	var boardDir string
+	if *dir != "" {
+		boardDir = *dir
+	} else if flag.NArg() > 0 {
+		boardDir = filepath.Join(flag.Arg(0), ".kanbanmd")
+	} else {
+		cfgDir, err := os.UserConfigDir()
+		if err != nil {
+			log.Fatalf("resolve config dir: %v", err)
+		}
+		boardDir = filepath.Join(cfgDir, "kanbanmd")
+	}
+
+	absDir, err := filepath.Abs(boardDir)
 	if err != nil {
 		log.Fatalf("resolve dir: %v", err)
 	}

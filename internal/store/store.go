@@ -61,7 +61,7 @@ Everything is stored as plain markdown under ` + "`.kanbanmd/`" + `.
 	c2 := &Card{
 		ID: NewID(), Title: "Hand-edit board.md", Priority: "low",
 		Created: now, Updated: now,
-		Body: "Open `.kanbanmd/board.md` in your editor, reorder lines, and watch the UI update.\n",
+		Body: "Open `board.md` in your editor, reorder lines, and watch the UI update.\n",
 	}
 	for _, c := range []*Card{c1, c2} {
 		c.Filename = CardFilename(c.ID, Slug(c.Title))

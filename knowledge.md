@@ -1,13 +1,14 @@
 # kanbanmd
 
-Portable single-binary markdown-backed kanban board. Run `kanbanmd` in any project folder → serves a web UI at `localhost:7777` backed by `.kanbanmd/*.md`.
+Portable single-binary markdown-backed kanban board. Run `kanbanmd` to open a global board at `~/.config/kanbanmd/`, or `kanbanmd .` for a project-local `.kanbanmd/` — serves a web UI at `localhost:7777`.
 
 ## Quickstart
 
 ```sh
 go mod tidy          # fetch deps (fsnotify)
 go build -o kanbanmd .
-./kanbanmd           # opens browser, creates .kanbanmd/ on first run
+./kanbanmd           # global board at ~/.config/kanbanmd/
+./kanbanmd .         # project-local board at ./.kanbanmd/
 ./kanbanmd --no-open # serve only, for SSH/remote
 go test ./...        # run tests (when added)
 go vet ./...         # static checks
@@ -17,7 +18,7 @@ Cross-compile with `GOOS=... GOARCH=... go build -o dist/kanbanmd-<target> .`
 
 ## Architecture
 
-- `main.go` — CLI flags (`--port`, `--dir`, `--no-open`), port fallback, browser open, graceful shutdown.
+- `main.go` — CLI flags (`--port`, `--dir`, `--no-open`), positional arg (board path, defaults to XDG), port fallback, browser open, graceful shutdown.
 - `internal/store/` — on-disk state.
   - `id.go` — 6-char Crockford base32 IDs, slug normalization, card filename parse/compose.
   - `card.go` — YAML frontmatter + markdown body parser/serializer; checklist/progress computation from `- [ ]`/`- [x]` items.
@@ -37,11 +38,17 @@ Data flow for an external edit: user saves a card file → `fsnotify` event → 
 
 ## On-disk format
 
+Board can live in a global XDG directory or project-local `.kanbanmd/`:
+
 ```
-.kanbanmd/
-├── board.md              # `# Board` + `## Column` + `- [title](cards/<id>-<slug>.md)` lines
+~/.config/kanbanmd/          # global default (XDG-aware)
+├── board.md                 # `# Board` + `## Column` + `- [title](cards/<id>-<slug>.md)` lines
 └── cards/
-    └── A1B2C3-slug.md    # YAML frontmatter (title, priority, created, updated) + markdown body
+    └── A1B2C3-slug.md       # YAML frontmatter (title, priority, created, updated) + markdown body
+
+.kanbanmd/                   # project-local (via `kanbanmd .` or `kanbanmd <dir>`)
+├── board.md
+└── cards/
 ```
 
 - Card ID = 6-char Crockford base32 (alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`). Immutable for card lifetime.
@@ -65,4 +72,4 @@ Data flow for an external edit: user saves a card file → `fsnotify` event → 
 
 ## Scope (v1)
 
-No auth, no multi-board, no attachments, no full-text search. Single board per directory, localhost only.
+No auth, no multi-board, no attachments, no full-text search. Global board by default (`~/.config/kanbanmd/`), project-local via positional arg. Single board per directory, localhost only.

@@ -1,6 +1,6 @@
 # kanbanmd
 
-A portable, single-binary kanban board backed by plain markdown files. Run it in any project folder and it serves a live-syncing web UI at `localhost:7777`, reading and writing cards under `.kanbanmd/`.
+A portable, single-binary kanban board backed by plain markdown files. Run it and it serves a live-syncing web UI at `localhost:7777`, reading and writing cards from a default global directory (`~/.config/kanbanmd/`) or a project-local `.kanbanmd/`.
 
 - **Single binary.** No runtime dependencies. Drop the binary anywhere.
 - **Plain markdown on disk.** Edit your board in any text editor, or commit it to git. The UI picks up external changes live.
@@ -29,28 +29,33 @@ GOOS=windows GOARCH=amd64 go build -o dist/kanbanmd-windows-amd64.exe .
 ## Usage
 
 ```sh
-cd your-project
-kanbanmd
+kanbanmd                # uses ~/.config/kanbanmd/ (XDG-aware, global default)
+kanbanmd .              # creates/finds .kanbanmd/ in current project
+kanbanmd some-project/  # creates/finds .kanbanmd/ inside some-project/
 ```
 
-On first run, `kanbanmd` creates `.kanbanmd/` with a starter board and opens your browser to `http://127.0.0.1:7777`.
+On first run, `kanbanmd` creates the board directory with a starter board and opens your browser to `http://127.0.0.1:7777`.
 
 ### Flags
 
-| Flag         | Default       | Description                                   |
-| ------------ | ------------- | --------------------------------------------- |
-| `--port`     | `7777`        | Starting port; falls back to next free.       |
-| `--dir`      | `.kanbanmd`   | Board directory (relative or absolute).       |
-| `--no-open`  | `false`       | Don't auto-open the browser (useful on SSH).  |
+| Flag         | Default | Description                                             |
+| ------------ | ------- | ------------------------------------------------------- |
+| `--port`     | `7777`  | Starting port; falls back to next free.                 |
+| `--dir`      | `""`    | Explicit board directory (overrides positional arg).    |
+| `--no-open`  | `false` | Don't auto-open the browser (useful on SSH).            |
 
 ## On-disk layout
 
+The board can live in a global XDG directory or inside any project:
+
 ```
-.kanbanmd/
-├── board.md              # column order + card order (human-editable)
+~/.config/kanbanmd/          # global default (XDG-aware)
+├── board.md
 └── cards/
-    ├── A1B2C3-welcome-to-kanbanmd.md
-    └── X9Y8Z7-hand-edit-board-md.md
+
+your-project/.kanbanmd/      # project-local (via `kanbanmd .`)
+├── board.md
+└── cards/
 ```
 
 ### `board.md`
@@ -99,4 +104,4 @@ Edits in the UI write back to markdown. Edits in your text editor are picked up 
 
 ## Scope
 
-v1 is intentionally tight: no auth, no multi-board, no attachments, no full-text search. One board per directory, meant for personal use on `localhost`.
+v1 is intentionally tight: no auth, no multi-board, no attachments, no full-text search. One board per directory, global board by default, project-local via positional argument. Meant for personal use on `localhost`.
