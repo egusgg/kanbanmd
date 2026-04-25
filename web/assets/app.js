@@ -342,7 +342,7 @@
     state.dirty = true;
     panelSaveState.textContent = 'unsaved';
     if (state.saveTimer) clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(saveNow, 450);
+    state.saveTimer = setTimeout(saveNow, 650);
   }
 
   async function saveNow() {
