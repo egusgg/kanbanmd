@@ -28,6 +28,8 @@
     // Counter of in-flight self-initiated writes. Each write bumps this,
     // each received SSE reload event decrements it. Non-zero → suppress auto-reload.
     pendingSelf: 0,
+    hub: null,
+    pickerOpen: false,
   };
 
   const markSelfWrite = () => { state.pendingSelf++; };
@@ -70,6 +72,19 @@
       body: JSON.stringify({ name: newName }),
     }),
     deleteColumn: (name) => fetch(`/api/column/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+    hub: () => fetch('/api/hub').then((r) => r.json()),
+    switchBoard: (slug) => fetch(`/api/hub/board/${slug}/switch`, { method: 'POST' }),
+    createBoard: (name) => fetch('/api/hub/board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+    renameBoard: (slug, name) => fetch(`/api/hub/board/${slug}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+    deleteBoard: (slug) => fetch(`/api/hub/board/${slug}`, { method: 'DELETE' }),
   };
 
   // ---- render ----
@@ -81,6 +96,92 @@
     $('#boardDir').textContent = dir;
     renderBoard(b);
   }
+
+  // ---- hub / board picker ----
+
+  async function loadHub() {
+    try {
+      const h = await api.hub();
+      state.hub = h;
+      const picker = $('#boardPicker');
+      picker.style.display = h && h.boards ? 'inline-flex' : 'none';
+      if (h && h.boards) {
+        $('#boardPickerName').textContent = h.current;
+      }
+    } catch {
+      // Not in hub mode — keep picker hidden
+    }
+  }
+
+  function showPickerMenu(show) {
+    const menu = $('#boardPickerMenu');
+    if (!show) { menu.style.display = 'none'; state.pickerOpen = false; return; }
+    if (!state.hub) return;
+    menu.innerHTML = '';
+    state.hub.boards.forEach((b) => {
+      const item = h('div', { class: 'board-picker-item' + (b.current ? ' current' : '') },
+        h('span', { class: 'check' }, '✓'),
+        h('span', { class: 'name' }, b.name),
+        h('span', { class: 'action', onclick: (e) => { e.stopPropagation(); doRename(b.slug, b.name); } }, '✎'),
+        b.current ? null : h('span', { class: 'action', onclick: (e) => { e.stopPropagation(); doSwitch(b.slug); } }, '↵'),
+        b.current ? null : h('span', { class: 'action danger', onclick: (e) => { e.stopPropagation(); doDelete(b.slug, b.name); } }, '×'),
+      );
+      menu.append(item);
+    });
+    menu.append(h('hr', { class: 'board-picker-divider' }));
+    menu.append(h('div', { class: 'board-picker-create', onclick: () => doCreate() }, '＋ Create new board'));
+
+    // Position below trigger
+    const trigger = $('#boardPickerTrigger');
+    const rect = trigger.getBoundingClientRect();
+    menu.style.top = (rect.bottom + 4) + 'px';
+    menu.style.left = rect.left + 'px';
+    menu.style.display = 'block';
+    state.pickerOpen = true;
+  }
+
+  async function doSwitch(slug) {
+    if (slug === state.hub.current) return;
+    showPickerMenu(false);
+    await api.switchBoard(slug);
+    await loadBoard();
+    await loadHub();
+  }
+
+  async function doCreate() {
+    const name = prompt('Board name');
+    if (!name || !name.trim()) return;
+    showPickerMenu(false);
+    await api.createBoard(name.trim());
+    await loadBoard();
+    await loadHub();
+  }
+
+  async function doDelete(slug, name) {
+    if (!confirm(`Delete board "${name}" and all its cards?`)) return;
+    showPickerMenu(false);
+    await api.deleteBoard(slug);
+    await loadHub();
+  }
+
+  async function doRename(slug, oldName) {
+    const name = prompt(`Rename "${oldName}" to:`);
+    if (!name || !name.trim()) return;
+    showPickerMenu(false);
+    await api.renameBoard(slug, name.trim());
+    await loadHub();
+    await loadBoard();
+  }
+
+  document.addEventListener('click', (e) => {
+    if (state.pickerOpen && !e.target.closest('.board-picker')) {
+      showPickerMenu(false);
+    }
+  });
+
+  $('#boardPickerTrigger').addEventListener('click', () => {
+    showPickerMenu(!state.pickerOpen);
+  });
 
   function renderBoard(b) {
     const root = $('#board');
@@ -397,6 +498,11 @@
       await loadBoard();
       setTimeout(() => setSync('synced', 'live'), 800);
     });
+    es.addEventListener('switch', async () => {
+      await loadBoard();
+      await loadHub();
+      setSync('synced', 'live');
+    });
     es.onerror = () => {
       setSync('idle', 'reconnecting');
       es.close();
@@ -406,5 +512,5 @@
 
   // ---- boot ----
   window.addEventListener('beforeunload', () => { if (state.dirty) saveNow(); });
-  loadBoard().then(() => { setSync('synced', 'live'); connectEvents(); });
+  loadBoard().then(() => { setSync('synced', 'live'); loadHub(); connectEvents(); });
 })();

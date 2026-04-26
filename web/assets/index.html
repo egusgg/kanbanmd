@@ -16,6 +16,12 @@
       <span class="board-sub mono dim" id="boardDir"></span>
     </div>
     <div class="topbar-right">
+      <span class="board-picker" id="boardPicker" style="display:none">
+        <span class="board-picker-trigger" id="boardPickerTrigger">
+          <span id="boardPickerName">default</span>
+          <span class="chevron">▾</span>
+        </span>
+      </span>
       <span class="sync-indicator" id="syncIndicator" data-state="idle">
         <span class="dot"></span>
         <span class="label">connecting</span>
@@ -62,6 +68,7 @@
     </div>
   </aside>
   <div class="panel-backdrop" id="panelBackdrop"></div>
+  <div class="board-picker-menu" id="boardPickerMenu" style="display:none"></div>
 
   <script src="markdown.js"></script>
   <script src="app.js"></script>

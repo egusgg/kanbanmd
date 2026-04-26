@@ -65,7 +65,7 @@ Everything is stored as plain markdown under ` + "`.kanbanmd/`" + `.
 	}
 	for _, c := range []*Card{c1, c2} {
 		c.Filename = CardFilename(c.ID, Slug(c.Title))
-		if err := writeAtomic(filepath.Join(s.cardsDir, c.Filename), c.Serialize()); err != nil {
+		if err := WriteAtomic(filepath.Join(s.cardsDir, c.Filename), c.Serialize()); err != nil {
 			return err
 		}
 	}
@@ -79,7 +79,7 @@ Everything is stored as plain markdown under ` + "`.kanbanmd/`" + `.
 	}
 	titles := map[string]string{c1.ID: c1.Title, c2.ID: c2.Title}
 	files := map[string]string{c1.ID: c1.Filename, c2.ID: c2.Filename}
-	return writeAtomic(s.boardPath, SerializeBoard(b, titles, files))
+	return WriteAtomic(s.boardPath, SerializeBoard(b, titles, files))
 }
 
 // Reload re-reads everything from disk.
@@ -205,7 +205,7 @@ func (s *Store) CreateCard(column, title string) (*Card, error) {
 	}
 	c := &Card{ID: id, Title: title, Created: now, Updated: now}
 	c.Filename = CardFilename(id, Slug(title))
-	if err := writeAtomic(filepath.Join(s.cardsDir, c.Filename), c.Serialize()); err != nil {
+	if err := WriteAtomic(filepath.Join(s.cardsDir, c.Filename), c.Serialize()); err != nil {
 		return nil, err
 	}
 	s.cards[id] = c
@@ -258,7 +258,7 @@ func (s *Store) UpdateCard(id string, title, priority, body *string) (*Card, err
 	if titleChanged {
 		newFilename = CardFilename(c.ID, Slug(c.Title))
 	}
-	if err := writeAtomic(filepath.Join(s.cardsDir, newFilename), c.Serialize()); err != nil {
+	if err := WriteAtomic(filepath.Join(s.cardsDir, newFilename), c.Serialize()); err != nil {
 		return nil, err
 	}
 	if titleChanged && newFilename != oldFilename {
@@ -367,11 +367,11 @@ func (s *Store) writeBoardLocked() error {
 		titles[id] = c.Title
 		files[id] = c.Filename
 	}
-	return writeAtomic(s.boardPath, SerializeBoard(s.board, titles, files))
+	return WriteAtomic(s.boardPath, SerializeBoard(s.board, titles, files))
 }
 
-// writeAtomic writes via temp+rename so partial writes can't corrupt the target file.
-func writeAtomic(path string, data []byte) error {
+// WriteAtomic writes via temp+rename so partial writes can't corrupt the target file.
+func WriteAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {

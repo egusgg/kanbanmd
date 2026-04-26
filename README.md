@@ -29,12 +29,26 @@ GOOS=windows GOARCH=amd64 go build -o dist/kanbanmd-windows-amd64.exe .
 ## Usage
 
 ```sh
-kanbanmd                # uses ~/.config/kanbanmd/ (XDG-aware, global default)
+kanbanmd                # hub mode: opens current board from ~/.config/kanbanmd/
 kanbanmd .              # creates/finds .kanbanmd/ in current project
 kanbanmd some-project/  # creates/finds .kanbanmd/ inside some-project/
 ```
 
 On first run, `kanbanmd` creates the board directory with a starter board and opens your browser to `http://127.0.0.1:7777`.
+
+### Board subcommands (hub mode)
+
+Manage multiple named boards from the terminal:
+
+```sh
+kanbanmd board list              # list all boards
+kanbanmd board create work       # create a new board, switch to it
+kanbanmd board switch work       # switch to an existing board
+kanbanmd board rename work jobs  # rename a board
+kanbanmd board delete personal   # delete a board and all its cards
+```
+
+Or switch boards from the web UI using the board picker in the top-right corner.
 
 ### Flags
 
@@ -46,16 +60,34 @@ On first run, `kanbanmd` creates the board directory with a starter board and op
 
 ## On-disk layout
 
-The board can live in a global XDG directory or inside any project:
+The board can live in a global XDG directory (with multiple named boards) or inside any project:
 
 ```
-~/.config/kanbanmd/          # global default (XDG-aware)
-├── board.md
-└── cards/
+~/.config/kanbanmd/              # global hub (XDG-aware)
+├── master-board.md              # board index with ← on the current board
+└── boards/
+    ├── default/                 # starter board (created on first run)
+    │   ├── board.md
+    │   └── cards/
+    └── work/
+        ├── board.md
+        └── cards/
 
-your-project/.kanbanmd/      # project-local (via `kanbanmd .`)
+your-project/.kanbanmd/          # project-local (via `kanbanmd .`)
 ├── board.md
 └── cards/
+```
+
+### `master-board.md`
+
+Lists all boards and marks the active one with `←` — hand-editable like `board.md`:
+
+```markdown
+# Boards
+
+- [Default](boards/default/board.md)
+- [Work](boards/work/board.md) ←
+- [Personal](boards/personal/board.md)
 ```
 
 ### `board.md`
