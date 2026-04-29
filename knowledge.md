@@ -97,6 +97,3 @@ Moving the `←` marker manually (via editor) changes the active board on next s
 - Board operations (create/switch/delete) are only available in hub mode. Project-local mode (`kanbanmd .`) has no hub and shows a single board.
 - Board directories use `store.Slug()` naming (lowercase ASCII, hyphens, max 50 chars) — same slugification as card filenames.
 
-## Scope (v1)
-
-No auth, no attachments, no full-text search. Multi-board via global hub (`~/.config/kanbanmd/`), project-local via positional arg. Board switching via web UI dropdown or CLI subcommands. Single board per directory, localhost only.
