@@ -6,7 +6,7 @@ Single-binary Go kanban board with embedded web UI. ~1200 lines total, no extern
 
 ```sh
 go build -o kanbanmd .       # build binary
-go test ./...                # run tests (none exist yet — write some)
+go test ./...                # run tests
 go vet ./...                 # static analysis
 go build ./...               # compile check without producing binary
 ```
@@ -18,6 +18,7 @@ main.go                       CLI flags, port fallback, graceful shutdown
 internal/store/               on-disk state (board.md + cards/*.md)
   id.go                       6-char Crockford base32 IDs, slug generation
   card.go                     YAML frontmatter + markdown body parser/serializer
+  card_test.go                round-trip tests for YAML quoting/escaping
   board.go                    board.md parser/serializer
   store.go                    thread-safe Store, atomic writes, CRUD
 internal/watcher/             fsnotify watcher with 150ms debounce
@@ -64,7 +65,9 @@ Card IDs in URLs are uppercased by the server (`strings.ToUpper`).
 
 ## Testing notes
 
-No tests exist. When writing tests:
+Tests exist in `internal/store/card_test.go` covering YAML round-trip for special characters (newlines, quotes, backslashes, colons, hashes, YAML keywords, numeric prefixes).
+
+When writing more tests:
 - Store logic is testable without a running server — use `store.Open` with a temp dir
 - The watcher filters `.tmp-*` files — test that atomic writes don't trigger double reloads
 - Card parser handles missing frontmatter gracefully (title falls back to first body line)

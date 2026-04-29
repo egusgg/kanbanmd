@@ -103,8 +103,7 @@ func ParseCard(id string, data []byte) (*Card, error) {
 					continue
 				}
 				key := strings.TrimSpace(fl[:colon])
-				val := strings.TrimSpace(fl[colon+1:])
-				val = strings.Trim(val, "\"'")
+				val := parseYAMLValue(strings.TrimSpace(fl[colon+1:]))
 				switch key {
 				case "title":
 					c.Title = val
@@ -169,9 +168,73 @@ func (c *Card) Serialize() []byte {
 }
 
 func yamlString(s string) string {
-	if strings.ContainsAny(s, ":#\"'\n") {
-		s = strings.ReplaceAll(s, "\"", "\\\"")
-		return "\"" + s + "\""
+	if s == "" || needsYAMLQuoting(s) {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+		s = strings.ReplaceAll(s, `"`, `\"`)
+		s = strings.ReplaceAll(s, "\n", `\n`)
+		return `"` + s + `"`
 	}
 	return s
+}
+
+var yamlKeywords = map[string]struct{}{
+	"true": {}, "True": {}, "TRUE": {}, "yes": {}, "Yes": {}, "YES": {},
+	"on": {}, "On": {}, "ON": {},
+	"false": {}, "False": {}, "FALSE": {}, "no": {}, "No": {}, "NO": {},
+	"off": {}, "Off": {}, "OFF": {},
+	"null": {}, "Null": {}, "NULL": {}, "~": {},
+}
+
+func needsYAMLQuoting(s string) bool {
+	if strings.ContainsAny(s, ":#\"'\n") {
+		return true
+	}
+	if len(s) == 0 {
+		return true
+	}
+	if _, ok := yamlKeywords[s]; ok {
+		return true
+	}
+	if s[0] == '-' || s[0] == '+' || s[0] == '.' || (s[0] >= '0' && s[0] <= '9') {
+		return true
+	}
+	return false
+}
+
+func parseYAMLValue(val string) string {
+	if len(val) < 2 {
+		return val
+	}
+	if val[0] == '"' && val[len(val)-1] == '"' {
+		return unescapeYAMLDoubleQuoted(val[1 : len(val)-1])
+	}
+	if val[0] == '\'' && val[len(val)-1] == '\'' {
+		return strings.ReplaceAll(val[1:len(val)-1], "''", "'")
+	}
+	return val
+}
+
+func unescapeYAMLDoubleQuoted(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			switch s[i+1] {
+			case '\\':
+				b.WriteByte('\\')
+				i++
+			case '"':
+				b.WriteByte('"')
+				i++
+			case 'n':
+				b.WriteByte('\n')
+				i++
+			default:
+				b.WriteByte(s[i])
+			}
+		} else {
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
 }
