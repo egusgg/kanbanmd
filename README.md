@@ -11,7 +11,7 @@ A portable, single-binary kanban board backed by plain markdown files. Run it an
 ### From source
 
 ```sh
-git clone <your-repo>
+git clone https://github.com/egusgg/kanbanmd
 cd kanbanmd
 go build -o kanbanmd .
 ```
@@ -136,4 +136,9 @@ Edits in the UI write back to markdown. Edits in your text editor are picked up 
 
 ## Scope
 
-v1 is intentionally tight: no auth, no multi-board, no attachments, no full-text search. One board per directory, global board by default, project-local via positional argument. Meant for personal use on `localhost`.
+- [x] Multi-board
+- [x] Global board default
+- [x] Project-local via positional argument
+- [ ] Attachments
+- [ ] Full-text search
+- [ ] Auth
