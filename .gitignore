@@ -10,9 +10,14 @@ kanbanmd
 # IDE
 .idea/
 .vscode/
+
 *.swp
 *.swo
 
 # OS
 .DS_Store
 Thumbs.db
+
+# private files, docs and tooling
+.agents/
+.zcode/
