@@ -428,7 +428,8 @@
   // time may already belong to another card if the user moved on mid-upload.
   function insertAtCaret(text, start, end) {
     // Keep the image on its own line unless the caret is already at one.
-    const ins = (start > 0 && panelBody.value[start - 1] !== '\n' ? '\n' : '') + text;
+    const ins = (start > 0 && panelBody.value[start - 1] !== '\n' ? '\n' : '') + text
+      + (end < panelBody.value.length && panelBody.value[end] !== '\n' ? '\n' : '');
     panelBody.value = panelBody.value.slice(0, start) + ins + panelBody.value.slice(end);
     const pos = start + ins.length;
     panelBody.setSelectionRange(pos, pos);
@@ -437,7 +438,7 @@
 
   // Parens are excluded: the renderer's src rule stops at the first ')', so a
   // URL like https://…/Foo_(bar).png pastes as plain text instead of a broken img.
-  const IMAGE_URL_RE = /(https?:\/\/[^()\s]+?\.(?:png|jpe?g|gif|webp|svg|avif)(?:\?[^()\s]*)?(?:#[^()\s]*)?)$/i;
+  const IMAGE_URL_RE = /^(https?:\/\/[^()\s]+?\.(?:png|jpe?g|gif|webp|svg|avif)(?:\?[^()\s]*)?(?:#[^()\s]*)?)$/i;
 
   panelBody.addEventListener('paste', async (e) => {
     const dt = e.clipboardData;
@@ -451,7 +452,7 @@
     let end = panelBody.selectionEnd;
     if (files.length) {
       e.preventDefault();
-      let inserted = false;
+      const failed = [];
       for (const file of files) {
         try {
           const r = await fetch('/api/attachment', {
@@ -459,18 +460,22 @@
             headers: { 'Content-Type': file.type },
             body: file,
           });
-          if (!r.ok) throw new Error((await r.text()) || `upload failed (${r.status})`);
+          if (!r.ok) throw new Error(((await r.text()) || '').trim() || `upload failed (${r.status})`);
           const j = await r.json();
           if (!j.name) throw new Error('upload failed');
           if (state.openCardId !== cardId) break; // card closed/switched during upload — discard
-          start = insertAtCaret(`![image](attachments/${j.name})`, start, end);
+          insertAtCaret(`![image](attachments/${j.name})`, start, end);
+          // Save per file: the panel can close mid-loop and the earlier
+          // insertions must not be lost with it.
+          updatePreview();
+          scheduleSave();
+          start = panelBody.selectionStart;
           end = start;
-          inserted = true;
         } catch (err) {
-          setSync('idle', err.message || 'upload failed');
+          failed.push(err.message || 'upload failed');
         }
       }
-      if (inserted && state.openCardId === cardId) { updatePreview(); scheduleSave(); }
+      if (failed.length && state.openCardId === cardId) setSync('idle', failed.join('; '));
       return;
     }
     const text = dt.getData('text').trim();

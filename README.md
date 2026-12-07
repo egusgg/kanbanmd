@@ -139,6 +139,6 @@ Edits in the UI write back to markdown. Edits in your text editor are picked up 
 - [x] Multi-board
 - [x] Global board default
 - [x] Project-local via positional argument
-- [ ] Attachments
+- [x] Attachments (image)
 - [ ] Full-text search
 - [ ] Auth
