@@ -64,7 +64,7 @@ Card IDs in URLs are uppercased by the server (`strings.ToUpper`).
 - `board.md`: `# Title` → `## Column` → `- [Card Title](cards/<ID>-<slug>.md)`
 - Card files: `cards/<6-char-ID>-<slug>.md` with YAML frontmatter (`title`, `priority`, `created`, `updated`) + markdown body
 - Checklists: `- [ ]` / `- [x]` task items in body (no frontmatter duplication)
-- Attachments: `attachments/<6-char-ID>.<ext>` uploaded images, referenced from card bodies as `![alt](attachments/<ID>.<ext>)`; deleting the last card/column referencing one removes the file
+- Attachments: `attachments/<6-char-ID>.<ext>` uploaded images, referenced from card bodies as `![alt](attachments/<ID>.<ext>)`; deleting the last card/column referencing one removes the file, and orphaned attachments are swept on board load (files not matching the `<ID>.<ext>` pattern are never touched; files modified within the last 60s are spared)
 - Orphaned cards (not referenced in board.md) are auto-placed in the first column on reload
 
 ## Testing notes

@@ -83,6 +83,7 @@ Moving the `←` marker manually (via editor) changes the active board on next s
 - Checklists live as task-list items in the card body (`- [ ] foo`). No frontmatter duplication.
 - Uploaded images live in `attachments/` as `<ID>.<ext>` and are referenced from card bodies as `![alt](attachments/<ID>.<ext>)`. Uploads accept only an allowlist of image media types (png, jpeg, gif, webp, svg+xml, avif, x-icon, bmp), max 10 MB.
 - Deleting a card or column extracts those references from the deleted bodies first; afterwards any attachment no longer referenced by a remaining card (checked in memory AND on disk under `cards/`) is removed. Cleanup failures never fail the delete.
+- On every board load (`Open` and watcher reloads) an orphan sweep also removes `attachments/<ID>.<ext>` files no card references, using the same conservative check (in memory AND on disk; unreadable card files keep everything). Files not matching the `<ID>.<ext>` pattern are left alone, and files modified within the last 60 seconds are spared — an upload can land before the card body that references it. Sweep failures never fail the reload.
 
 ## Conventions
 

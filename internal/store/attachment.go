@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // crockfordID is the character class of a 6-char Crockford base32 NewID.
@@ -110,6 +111,93 @@ func (s *Store) cleanupAttachmentsLocked(refs []string) {
 	for _, name := range refs {
 		_, _ = s.deleteAttachmentIfUnreferencedLocked(name)
 	}
+}
+
+// orphanSweepGrace keeps a fresh upload out of the sweep: the card body
+// referencing it is saved only after the upload, and a reload may land
+// in between.
+const orphanSweepGrace = 60 * time.Second
+
+// sweepOrphansLocked removes attachment files no card references. Called
+// from reloadLocked with the write lock held. Non-matching names are never
+// touched, unreadable card data counts as referenced, and errors are
+// ignored — the sweep never fails the reload.
+func (s *Store) sweepOrphansLocked() {
+	entries, err := os.ReadDir(s.attachmentsDir)
+	if err != nil {
+		return // no attachments dir: nothing to sweep
+	}
+	var candidates []string
+	for _, e := range entries {
+		if !attachmentNameRe.MatchString(e.Name()) {
+			continue
+		}
+		candidates = append(candidates, e.Name())
+	}
+	if len(candidates) == 0 {
+		return
+	}
+	referenced := s.referencedAttachmentNamesLocked(candidates)
+	cutoff := time.Now().Add(-orphanSweepGrace)
+	for _, e := range entries {
+		name := e.Name()
+		if !attachmentNameRe.MatchString(name) || referenced[name] {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue // unknown state: keep the file
+		}
+		if info.ModTime().After(cutoff) {
+			continue // fresh upload, its reference may not be saved yet
+		}
+		_ = os.Remove(filepath.Join(s.attachmentsDir, name))
+	}
+}
+
+// referencedAttachmentNamesLocked reports which candidates any card body
+// mentions, in memory or in the .md files on disk (the cards dir is read
+// once). Matching is at least as loose as attachmentReferencedLocked —
+// substring and regex both count — and unreadable card data marks every
+// candidate referenced.
+func (s *Store) referencedAttachmentNamesLocked(candidates []string) map[string]bool {
+	referenced := make(map[string]bool)
+	markAll := func() {
+		for _, name := range candidates {
+			referenced[name] = true
+		}
+	}
+	for _, c := range s.cards {
+		for _, name := range candidates {
+			if strings.Contains(c.Body, name) {
+				referenced[name] = true
+			}
+		}
+	}
+	entries, err := os.ReadDir(s.cardsDir)
+	if err != nil {
+		markAll()
+		return referenced
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(s.cardsDir, e.Name()))
+		if err != nil {
+			markAll()
+			return referenced
+		}
+		for _, m := range attachmentRefRe.FindAllStringSubmatch(string(data), -1) {
+			referenced[m[1]] = true
+		}
+		for _, name := range candidates {
+			if bytes.Contains(data, []byte(name)) {
+				referenced[name] = true
+			}
+		}
+	}
+	return referenced
 }
 
 // DeleteAttachment removes the attachment file, tolerating a missing file.

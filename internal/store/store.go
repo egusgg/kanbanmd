@@ -162,6 +162,7 @@ func (s *Store) reloadLocked() error {
 		board.Columns[i].CardIDs = kept
 	}
 	s.board = board
+	s.sweepOrphansLocked() // drop attachment files nothing references anymore
 	return nil
 }
 
