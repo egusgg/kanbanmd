@@ -424,6 +424,7 @@ body.panel-open { overflow: hidden; }
 .preview li.task input[type="checkbox"] { margin-top: 5px; cursor: pointer; accent-color: var(--hi); }
 .preview li.task.done > span { color: var(--cream-dim); text-decoration: line-through; }
 .preview a { color: var(--hi); text-decoration: underline; text-underline-offset: 2px; }
+.preview img { max-width: 100%; border-radius: 4px; display: block; margin: 0.5em 0; }
 .preview hr { border: 0; border-top: 1px solid var(--rule); margin: 1em 0; }
 .preview blockquote {
   border-left: 2px solid var(--hi);

@@ -21,6 +21,7 @@ internal/store/               on-disk state (board.md + cards/*.md)
   card_test.go                round-trip tests for YAML quoting/escaping
   board.go                    board.md parser/serializer
   store.go                    thread-safe Store, atomic writes, CRUD
+  attachment.go               attachment save/delete + reference scanning
 internal/watcher/             fsnotify watcher with 150ms debounce
 internal/server/              HTTP API + SSE + embedded file server
 web/web.go                    //go:embed for web/assets/*
@@ -51,6 +52,8 @@ POST   /api/column               add column
 PUT    /api/column/:name         rename column
 DELETE /api/column/:name         delete column + its cards
 PUT    /api/layout               replace full column layout
+POST   /api/attachment           upload image (raw body; Content-Type must be on the allowlist: png, jpeg, gif, webp, svg+xml, avif, x-icon, bmp; max 10 MB)
+GET    /attachments/:name        serve attachment file (<ID>.<ext>), with nosniff + restrictive CSP headers
 GET    /api/events               SSE stream (events: hello, reload)
 ```
 
@@ -61,6 +64,7 @@ Card IDs in URLs are uppercased by the server (`strings.ToUpper`).
 - `board.md`: `# Title` → `## Column` → `- [Card Title](cards/<ID>-<slug>.md)`
 - Card files: `cards/<6-char-ID>-<slug>.md` with YAML frontmatter (`title`, `priority`, `created`, `updated`) + markdown body
 - Checklists: `- [ ]` / `- [x]` task items in body (no frontmatter duplication)
+- Attachments: `attachments/<6-char-ID>.<ext>` uploaded images, referenced from card bodies as `![alt](attachments/<ID>.<ext>)`; deleting the last card/column referencing one removes the file
 - Orphaned cards (not referenced in board.md) are auto-placed in the first column on reload
 
 ## Testing notes

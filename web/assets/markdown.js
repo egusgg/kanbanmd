@@ -7,12 +7,22 @@
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  // Relative attachment paths are served at /attachments; absolute URLs pass through.
+  function resolveImageSrc(src) {
+    return src.startsWith('attachments/') ? `/${src}` : src;
+  }
+
   function renderInline(s) {
     s = escapeHTML(s);
     s = s.replace(/`([^`]+)`/g, (_, x) => `<code>${x}</code>`);
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
-    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    // Links and images in ONE replace pass with a function replacer: a single
+    // pass never rescans its own output, so a `[` inside alt/src can't start a
+    // new match that swallows the closing quote/bracket of an emitted tag (XSS).
+    s = s.replace(/(!?)\[([^\]]*)\]\(([^)]+)\)/g, (_, img, text, url) => img
+      ? `<img src="${resolveImageSrc(url)}" alt="${text}">`
+      : `<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`);
     return s;
   }
 

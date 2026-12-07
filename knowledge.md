@@ -32,6 +32,7 @@ Cross-compile with `GOOS=... GOARCH=... go build -o dist/kanbanmd-<target> .`
 - `internal/server/` — HTTP handlers.
   - `GET /api/board`, `POST /api/card`, `GET|PUT|DELETE /api/card/:id`
   - `POST /api/column`, `PUT|DELETE /api/column/:name`, `PUT /api/layout`
+  - `POST /api/attachment` (image upload allowlist, max 10 MB), `GET /attachments/:name`
   - `GET /api/events` (SSE)
   - `/` serves embedded `web/assets/*` via `//go:embed`.
 - `web/assets/` — `index.html`, `style.css`, `app.js`. Self-contained, no CDN. Tiny hand-rolled markdown renderer in `app.js` (headings, lists, task items, code, blockquote, inline emphasis, links).
@@ -50,15 +51,19 @@ In hub mode (`kanbanmd` with no args), boards live under a shared directory:
 └── boards/
     ├── default/                 # starter board (created on first run)
     │   ├── board.md             # `# Board` + `## Column` + `- [title](cards/<id>-<slug>.md)` lines
-    │   └── cards/
-    │       └── A1B2C3-slug.md   # YAML frontmatter + markdown body
+    │   ├── cards/
+    │   │   └── A1B2C3-slug.md   # YAML frontmatter + markdown body
+    │   └── attachments/
+    │       └── A1B2C3.png       # uploaded image, served at /attachments/<name>
     └── work/
         ├── board.md
-        └── cards/
+        ├── cards/
+        └── attachments/
 
 .kanbanmd/                       # project-local (via `kanbanmd .` or `kanbanmd <dir>`)
 ├── board.md
-└── cards/
+├── cards/
+└── attachments/
 ```
 
 `master-board.md` follows the same markdown-list pattern as `board.md`:
@@ -76,6 +81,8 @@ Moving the `←` marker manually (via editor) changes the active board on next s
 - Card ID = 6-char Crockford base32 (alphabet: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`). Immutable for card lifetime.
 - Filename slug is regenerated on title change; file is renamed and `board.md` links updated atomically.
 - Checklists live as task-list items in the card body (`- [ ] foo`). No frontmatter duplication.
+- Uploaded images live in `attachments/` as `<ID>.<ext>` and are referenced from card bodies as `![alt](attachments/<ID>.<ext>)`. Uploads accept only an allowlist of image media types (png, jpeg, gif, webp, svg+xml, avif, x-icon, bmp), max 10 MB.
+- Deleting a card or column extracts those references from the deleted bodies first; afterwards any attachment no longer referenced by a remaining card (checked in memory AND on disk under `cards/`) is removed. Cleanup failures never fail the delete.
 
 ## Conventions
 

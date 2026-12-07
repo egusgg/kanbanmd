@@ -2,10 +2,13 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +48,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/column", s.columnCollectionHandler)
 	s.mux.HandleFunc("/api/column/", s.columnItemHandler)
 	s.mux.HandleFunc("/api/layout", s.layoutHandler)
+	s.mux.HandleFunc("/api/attachment", s.attachmentHandler)
+	s.mux.HandleFunc("/attachments/", s.attachmentsHandler)
 	s.mux.HandleFunc("/api/events", s.eventsHandler)
 	s.mux.Handle("/", http.FileServer(http.FS(web.FS())))
 }
@@ -162,6 +167,7 @@ func (s *Server) cardItemHandler(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		st := s.store
 		s.mu.RUnlock()
+		// DeleteCard cleans up the card's attachments itself.
 		if err := st.DeleteCard(id); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -260,6 +266,95 @@ func (s *Server) layoutHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// ---- attachments ----
+
+// maxAttachmentBytes caps the upload body size.
+const maxAttachmentBytes = 10 << 20
+
+// crockfordID is the character class of a 6-char Crockford base32 store.NewID.
+const crockfordID = `[0-9A-HJKMNP-TV-Z]{6}`
+
+// attachmentNameRe validates a safe attachment filename (<ID>.<ext>).
+var attachmentNameRe = regexp.MustCompile(`^` + crockfordID + `\.[a-z0-9]+$`)
+
+// attachmentTypes maps allowlisted media types to the stored file extension.
+var attachmentTypes = map[string]string{
+	"image/png":     "png",
+	"image/jpeg":    "jpg",
+	"image/gif":     "gif",
+	"image/webp":    "webp",
+	"image/svg+xml": "svg",
+	"image/avif":    "avif",
+	"image/x-icon":  "ico",
+	"image/bmp":     "bmp",
+}
+
+func (s *Server) attachmentHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.RLock()
+	st := s.store
+	s.mu.RUnlock()
+	if st == nil {
+		http.Error(w, "no board loaded", http.StatusServiceUnavailable)
+		return
+	}
+	ct := strings.ToLower(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]))
+	ext, ok := attachmentTypes[ct]
+	if !ok {
+		http.Error(w, "unsupported content type: "+ct, http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxAttachmentBytes)
+	data, err := io.ReadAll(r.Body)
+	if err != nil {
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			http.Error(w, "image too large (max 10 MB)", http.StatusBadRequest)
+		} else {
+			http.Error(w, "failed to read image", http.StatusBadRequest)
+		}
+		return
+	}
+	if len(data) == 0 {
+		http.Error(w, "empty image", http.StatusBadRequest)
+		return
+	}
+	name, err := st.SaveAttachment(ext, data)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]string{"name": name, "url": "/attachments/" + name})
+}
+
+func (s *Server) attachmentsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.RLock()
+	st := s.store
+	s.mu.RUnlock()
+	if st == nil {
+		http.Error(w, "no board loaded", http.StatusServiceUnavailable)
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/attachments/")
+	if !attachmentNameRe.MatchString(name) || strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
+		http.Error(w, "invalid attachment name", http.StatusBadRequest)
+		return
+	}
+	// Untrusted uploads: no sniffing, and a sandbox so stored HTML/SVG
+	// can't run script when opened directly.
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'none'")
+	// ServeFile replies 404 itself when the file does not exist.
+	http.ServeFile(w, r, filepath.Join(st.AttachmentsDir(), name))
+}
+
 func (s *Server) eventsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -322,7 +417,9 @@ func (s *Server) hubHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) hubBoardCollectionHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPost:
-		var req struct{ Name string `json:"name"` }
+		var req struct {
+			Name string `json:"name"`
+		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -352,7 +449,9 @@ func (s *Server) hubBoardItemHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	case http.MethodPut:
-		var req struct{ Name string `json:"name"` }
+		var req struct {
+			Name string `json:"name"`
+		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

@@ -11,24 +11,28 @@ import (
 
 // Store owns board state on disk under <dir>/board.md and <dir>/cards/*.md.
 type Store struct {
-	mu        sync.RWMutex
-	dir       string
-	cardsDir  string
-	boardPath string
-	board     *Board
-	cards     map[string]*Card
+	mu             sync.RWMutex
+	dir            string
+	cardsDir       string
+	attachmentsDir string
+	boardPath      string
+	board          *Board
+	cards          map[string]*Card
 }
 
 // Open prepares the directory, seeds a starter board on first run, and loads state.
 func Open(dir string) (*Store, error) {
 	s := &Store{
-		dir:       dir,
-		cardsDir:  filepath.Join(dir, "cards"),
-		boardPath: filepath.Join(dir, "board.md"),
+		dir:            dir,
+		cardsDir:       filepath.Join(dir, "cards"),
+		attachmentsDir: filepath.Join(dir, "attachments"),
+		boardPath:      filepath.Join(dir, "board.md"),
 	}
 	if err := os.MkdirAll(s.cardsDir, 0o755); err != nil {
 		return nil, err
 	}
+	// Created lazily in SaveAttachment; read-only boards must still open.
+	_ = os.MkdirAll(s.attachmentsDir, 0o755)
 	if _, err := os.Stat(s.boardPath); os.IsNotExist(err) {
 		if err := s.seed(); err != nil {
 			return nil, err
@@ -42,6 +46,9 @@ func Open(dir string) (*Store, error) {
 
 // Dir returns the root directory (useful for logging).
 func (s *Store) Dir() string { return s.dir }
+
+// AttachmentsDir returns the directory where attachment files live.
+func (s *Store) AttachmentsDir() string { return s.attachmentsDir }
 
 func (s *Store) seed() error {
 	now := time.Now().UTC()
@@ -279,6 +286,7 @@ func (s *Store) DeleteCard(id string) error {
 	if !ok {
 		return fmt.Errorf("card %s not found", id)
 	}
+	refs := attachmentRefs(c.Body)
 	_ = os.Remove(filepath.Join(s.cardsDir, c.Filename))
 	delete(s.cards, id)
 	for i := range s.board.Columns {
@@ -290,7 +298,12 @@ func (s *Store) DeleteCard(id string) error {
 		}
 		s.board.Columns[i].CardIDs = kept
 	}
-	return s.writeBoardLocked()
+	if err := s.writeBoardLocked(); err != nil {
+		return err
+	}
+	// Only other cards' references can keep these alive now; best effort.
+	s.cleanupAttachmentsLocked(refs)
+	return nil
 }
 
 // SetLayout replaces the column structure. Card ids must exist.
@@ -350,14 +363,21 @@ func (s *Store) DeleteColumn(name string) error {
 	if idx == -1 {
 		return fmt.Errorf("column %s not found", name)
 	}
+	var refs []string
 	for _, id := range s.board.Columns[idx].CardIDs {
 		if c, ok := s.cards[id]; ok {
+			refs = append(refs, attachmentRefs(c.Body)...)
 			_ = os.Remove(filepath.Join(s.cardsDir, c.Filename))
 			delete(s.cards, id)
 		}
 	}
 	s.board.Columns = append(s.board.Columns[:idx], s.board.Columns[idx+1:]...)
-	return s.writeBoardLocked()
+	if err := s.writeBoardLocked(); err != nil {
+		return err
+	}
+	// Best effort; never fails the already-successful delete.
+	s.cleanupAttachmentsLocked(refs)
+	return nil
 }
 
 func (s *Store) writeBoardLocked() error {

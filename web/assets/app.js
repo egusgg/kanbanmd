@@ -423,6 +423,66 @@
   panelTitle.addEventListener('input', scheduleSave);
   panelBody.addEventListener('input', () => { updatePreview(); scheduleSave(); });
 
+  // ---- paste images into the body ----
+  // Insert at a caret captured BEFORE any await: panel state read at completion
+  // time may already belong to another card if the user moved on mid-upload.
+  function insertAtCaret(text, start, end) {
+    // Keep the image on its own line unless the caret is already at one.
+    const ins = (start > 0 && panelBody.value[start - 1] !== '\n' ? '\n' : '') + text;
+    panelBody.value = panelBody.value.slice(0, start) + ins + panelBody.value.slice(end);
+    const pos = start + ins.length;
+    panelBody.setSelectionRange(pos, pos);
+    return pos;
+  }
+
+  // Parens are excluded: the renderer's src rule stops at the first ')', so a
+  // URL like https://…/Foo_(bar).png pastes as plain text instead of a broken img.
+  const IMAGE_URL_RE = /(https?:\/\/[^()\s]+?\.(?:png|jpe?g|gif|webp|svg|avif)(?:\?[^()\s]*)?(?:#[^()\s]*)?)$/i;
+
+  panelBody.addEventListener('paste', async (e) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    // Clipboard holding both image files and text: the text is dropped on purpose — image pastes win.
+    const files = [...dt.files].filter((f) => f.type.startsWith('image/'));
+    // Capture the open card and caret before any await so an upload that
+    // outlasts the panel session can't land markdown in the wrong card.
+    const cardId = state.openCardId;
+    let start = panelBody.selectionStart;
+    let end = panelBody.selectionEnd;
+    if (files.length) {
+      e.preventDefault();
+      let inserted = false;
+      for (const file of files) {
+        try {
+          const r = await fetch('/api/attachment', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type },
+            body: file,
+          });
+          if (!r.ok) throw new Error((await r.text()) || `upload failed (${r.status})`);
+          const j = await r.json();
+          if (!j.name) throw new Error('upload failed');
+          if (state.openCardId !== cardId) break; // card closed/switched during upload — discard
+          start = insertAtCaret(`![image](attachments/${j.name})`, start, end);
+          end = start;
+          inserted = true;
+        } catch (err) {
+          setSync('idle', err.message || 'upload failed');
+        }
+      }
+      if (inserted && state.openCardId === cardId) { updatePreview(); scheduleSave(); }
+      return;
+    }
+    const text = dt.getData('text').trim();
+    if (!text || /\s/.test(text)) return;
+    const m = text.match(IMAGE_URL_RE);
+    if (!m) return;
+    e.preventDefault();
+    insertAtCaret(`![image](${m[1]})`, start, end);
+    updatePreview();
+    scheduleSave();
+  });
+
   panelDelete.addEventListener('click', async () => {
     if (!state.openCardId) return;
     if (!confirm('Delete this card?')) return;
